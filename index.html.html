@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Регистрация участников — СШОР «Кедр»</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; background: #f2f5f9; color: #1c2733; padding-bottom: 90px; }
+  header { background: #14426b; color: #fff; padding: 14px 16px; }
+  header h1 { font-size: 18px; font-weight: 600; }
+  header p { font-size: 12px; opacity: .8; margin-top: 2px; }
+  nav { display: flex; background: #fff; border-bottom: 1px solid #d7dee8; position: sticky; top: 0; z-index: 5; }
+  nav button { flex: 1; border: none; background: none; padding: 12px 4px; font-size: 14px; color: #5b6b7c; border-bottom: 3px solid transparent; cursor: pointer; }
+  nav button.active { color: #14426b; border-bottom-color: #e8a13c; font-weight: 600; }
+  main { padding: 14px; max-width: 720px; margin: 0 auto; }
+  .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(20,66,107,.08); }
+  .card h2 { font-size: 15px; margin-bottom: 10px; color: #14426b; }
+  label { display: block; font-size: 13px; color: #5b6b7c; margin: 8px 0 4px; }
+  input, select { width: 100%; padding: 11px; font-size: 16px; border: 1px solid #c3cedb; border-radius: 8px; background: #fff; color: #1c2733; }
+  .btn { display: inline-block; width: 100%; padding: 13px; font-size: 15px; font-weight: 600; border: none; border-radius: 9px; cursor: pointer; margin-top: 10px; }
+  .btn-main { background: #1d7044; color: #fff; }
+  .btn-warn { background: #b3452c; color: #fff; }
+  .btn-sec { background: #e7edf4; color: #14426b; }
+  .btn:disabled { opacity: .5; }
+  video { width: 100%; border-radius: 10px; background: #000; display: none; }
+  video.on { display: block; }
+  .codebox { background: #eef4fa; border: 1px dashed #7fa3c7; border-radius: 8px; padding: 10px; font-size: 14px; margin-top: 10px; word-break: break-all; }
+  .result-ok { background: #e2f2e8; border: 1px solid #7cc29a; color: #1d5c37; padding: 9px; border-radius: 8px; font-size: 14px; margin-top: 8px; }
+  .result-fail { background: #fbe9e4; border: 1px solid #dda093; color: #7c2f1d; padding: 9px; border-radius: 8px; font-size: 14px; margin-top: 8px; }
+  .hidden { display: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e3e9f1; vertical-align: top; }
+  th { background: #eef3f9; color: #14426b; font-size: 12px; }
+  .del { color: #b3452c; border: none; background: none; font-size: 16px; cursor: pointer; padding: 4px 6px; }
+  .muted { color: #5b6b7c; font-size: 13px; margin-top: 8px; }
+  .toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: #1d5c37; color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 20; }
+  .toast.show { opacity: 1; }
+  .toolbar { display: flex; gap: 8px; }
+  .toolbar .btn { margin-top: 0; }
+  footer { text-align: center; font-size: 11px; color: #8a97a5; padding: 10px; }
+  .ocr-hint { font-size: 13px; color: #5b6b7c; margin-top: 8px; }
+  .ocr-status { font-size: 13px; color: #14426b; margin-top: 6px; min-height: 16px; }
+  .preview { max-height: 150px; border-radius: 8px; margin-top: 6px; display: none; }
+  .preview.on { display: block; }
+  .ocr-details { margin-top: 6px; font-size: 13px; color: #5b6b7c; }
+  .ocr-details pre { white-space: pre-wrap; word-break: break-word; background: #eef4fa; border-radius: 8px; padding: 8px; font-size: 12px; max-height: 160px; overflow: auto; color: #1c2733; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Регистрация участников</h1>
+  <p>МБУ ДО СШОР «Кедр» — ведомость допуска</p>
+</header>
+<nav>
+  <button id="tab-scan" class="active" onclick="showTab('scan')">Скан</button>
+  <button id="tab-form" onclick="showTab('form')">Запись</button>
+  <button id="tab-list" onclick="showTab('list')">Ведомость</button>
+</nav>
+<main>
+
+<section id="panel-scan">
+  <div class="card">
+    <h2>Сканирование QR-кода Цифрового ID</h2>
+    <p class="muted">QR-код показывает родитель в приложении MAX, раздел «Цифровой ID». Наведите камеру на код.</p>
+    <video id="video" playsinline muted></video>
+    <button id="btn-cam" class="btn btn-sec" onclick="toggleCam()">Включить камеру</button>
+    <div id="scan-status" class="muted">Камера выключена.</div>
+    <div id="scan-code" class="codebox hidden"></div>
+    <div id="scan-verdict" class="hidden"></div>
+  </div>
+  <div class="card hidden" id="scan-form">
+    <h2>Данные участника (заполняет оператор)</h2>
+    <p class="ocr-hint">Или сфотографируйте страницу документа — ФИО и дата рождения подставятся автоматически.</p>
+    <button class="btn btn-sec" onclick="shootDoc('s')">Распознать данные с документа</button>
+    <div id="ocr-status-s" class="ocr-status"></div>
+    <img id="ocr-preview-s" class="preview" alt="Снимок документа">
+    <details class="ocr-details" id="ocr-details-s" hidden><summary>Показать распознанный текст</summary><pre id="ocr-raw-s"></pre></details>
+    <label for="s-fio">ФИО участника</label>
+    <input id="s-fio" placeholder="Фамилия Имя">
+    <label for="s-grp">Группа / дисциплина</label>
+    <input id="s-grp" placeholder="Например: лёгкая атлетика, 2014 г.р.">
+    <label for="s-bd">Дата рождения</label>
+    <input id="s-bd" type="date">
+    <label for="s-note">Примечание</label>
+    <input id="s-note" placeholder="Необязательно">
+    <button class="btn btn-main" onclick="saveEntry('s')">Записать в ведомость</button>
+  </div>
+</section>
+
+<section id="panel-form" class="hidden">
+  <div class="card">
+    <h2>Ручная запись участника</h2>
+    <p class="ocr-hint">Или сфотографируйте страницу документа — ФИО и дата рождения подставятся автоматически.</p>
+    <button class="btn btn-sec" onclick="shootDoc('m')">Распознать данные с документа</button>
+    <div id="ocr-status-m" class="ocr-status"></div>
+    <img id="ocr-preview-m" class="preview" alt="Снимок документа">
+    <details class="ocr-details" id="ocr-details-m" hidden><summary>Показать распознанный текст</summary><pre id="ocr-raw-m"></pre></details>
+    <label for="m-fio">ФИО участника</label>
+    <input id="m-fio" placeholder="Фамилия Имя">
+    <label for="m-grp">Группа / дисциплина</label>
+    <input id="m-grp" placeholder="Например: лёгкая атлетика, 2014 г.р.">
+    <label for="m-bd">Дата рождения</label>
+    <input id="m-bd" type="date">
+    <label for="m-note">Примечание</label>
+    <input id="m-note" placeholder="Необязательно">
+    <div class="toolbar">
+      <button class="btn btn-main" style="flex:1" onclick="saveManual(true)">Проверка пройдена</button>
+      <button class="btn btn-warn" style="flex:1" onclick="saveManual(false)">Не пройдена</button>
+    </div>
+  </div>
+</section>
+
+<section id="panel-list" class="hidden">
+  <div class="card">
+    <h2>Ведомость допуска</h2>
+    <input id="filter" placeholder="Поиск по имени или группе" oninput="renderList()">
+    <div id="list-body" style="overflow-x: auto;"></div>
+    <p id="list-count" class="muted"></p>
+    <div class="toolbar">
+      <button class="btn btn-main" style="flex:1" onclick="exportCsv()">Скачать ведомость (CSV)</button>
+      <button class="btn btn-warn" style="flex:1" onclick="clearAll()">Очистить всё</button>
+    </div>
+    <p class="muted">Данные хранятся только в памяти этого телефона и никуда не отправляются.</p>
+  </div>
+</section>
+
+</main>
+<footer>Демо-режим: код со словом FAIL считается непройденным. Реальная проверка статуса — через «Госкан» в приложении «Госуслуги».</footer>
+<input type="file" id="docfile" accept="image/*" capture="environment" style="display:none">
+<div id="toast" class="toast"></div>
+
+<script>
+'use strict';
+var KEY = 'kedr_reg_v1';
+var video = null, stream = null, scanning = false, detector = null, lastCode = '', lastVerdict = null;
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e) { return []; } }
+function save(arr) { localStorage.setItem(KEY, JSON.stringify(arr)); }
+
+function showTab(name) {
+  ['scan','form','list'].forEach(function(t){
+    document.getElementById('panel-'+t).classList.toggle('hidden', t !== name);
+    document.getElementById('tab-'+t).classList.toggle('active', t === name);
+  });
+  if (name === 'list') renderList();
+}
+
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(function(){ t.classList.remove('show'); }, 2200);
+}
+
+function demoCheck(code) {
+  var ok = code && code.toUpperCase().indexOf('FAIL') === -1;
+  return { ok: ok, label: ok ? 'Проверка пройдена (демо)' : 'Проверка НЕ пройдена (демо)' };
+}
+
+function toggleCam() {
+  if (scanning) { stopCam(); return; }
+  startCam();
+}
+
+function startCam() {
+  var btn = document.getElementById('btn-cam');
+  var status = document.getElementById('scan-status');
+  video = document.getElementById('video');
+  if (!('BarcodeDetector' in window)) {
+    status.textContent = 'В этом браузере нет сканера QR. Нажмите кнопку ещё раз для ручного ввода или откройте файл в Chrome.';
+    btn.textContent = 'Ввести код вручную';
+    btn.onclick = function(){ manualPrompt(); };
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    status.textContent = 'Камера недоступна. Введите код вручную.';
+    btn.onclick = function(){ manualPrompt(); };
+    return;
+  }
+  if (!detector) {
+    try { detector = new BarcodeDetector({ formats: ['qr_code'] }); }
+    catch(e) { status.textContent = 'Сканер не запустился: ' + e.message; return; }
+  }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function(s){
+    stream = s; video.srcObject = s; video.classList.add('on');
+    scanning = true; btn.textContent = 'Выключить камеру';
+    status.textContent = 'Наведите камеру на QR-код…';
+    loop();
+  }).catch(function(err){
+    status.textContent = 'Камера не открылась (' + err.name + '). Введите код вручную.';
+    btn.onclick = function(){ manualPrompt(); };
+  });
+}
+
+function stopCam() {
+  scanning = false;
+  if (stream) { stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; }
+  if (video) video.classList.remove('on');
+  document.getElementById('btn-cam').textContent = 'Включить камеру';
+  document.getElementById('scan-status').textContent = 'Камера выключена.';
+}
+
+function loop() {
+  if (!scanning || !video || video.readyState < 2) { if (scanning) setTimeout(loop, 300); return; }
+  detector.detect(video).then(function(codes){
+    if (codes && codes.length > 0 && codes[0].rawValue !== lastCode) { handleCode(codes[0].rawValue); }
+    if (scanning) setTimeout(loop, 500);
+  }).catch(function(){ if (scanning) setTimeout(loop, 800); });
+}
+
+function manualPrompt() {
+  var c = prompt('Введите код проверки вручную:');
+  if (c && c.trim()) handleCode(c.trim());
+}
+
+function handleCode(code) {
+  lastCode = code; stopCam();
+  lastVerdict = demoCheck(code);
+  var box = document.getElementById('scan-code');
+  box.textContent = 'Код: ' + code;
+  box.classList.remove('hidden');
+  var v = document.getElementById('scan-verdict');
+  v.textContent = lastVerdict.label;
+  v.className = lastVerdict.ok ? 'result-ok' : 'result-fail';
+  v.classList.remove('hidden');
+  document.getElementById('scan-form').classList.remove('hidden');
+  document.getElementById('s-fio').focus();
+}
+
+function collectFields(prefix) {
+  var fio = document.getElementById(prefix+'-fio').value.trim();
+  if (!fio) { toast('Укажите ФИО участника'); return null; }
+  return {
+    ts: new Date().toLocaleString('ru-RU'),
+    code: prefix === 's' ? lastCode : 'введён вручную',
+    ok: null,
+    fio: fio,
+    grp: document.getElementById(prefix+'-grp').value.trim(),
+    bd: document.getElementById(prefix+'-bd').value,
+    note: document.getElementById(prefix+'-note').value.trim()
+  };
+}
+
+function saveEntry(prefix) {
+  var e = collectFields(prefix);
+  if (!e) return;
+  e.ok = lastVerdict ? lastVerdict.ok : null;
+  var arr = load(); arr.push(e); save(arr);
+  ['fio','grp','bd','note'].forEach(function(f){ document.getElementById(prefix+'-'+f).value = ''; });
+  document.getElementById('scan-code').classList.add('hidden');
+  document.getElementById('scan-verdict').classList.add('hidden');
+  document.getElementById('scan-form').classList.add('hidden');
+  lastCode = ''; lastVerdict = null;
+  toast('Участник записан в ведомость');
+}
+
+function saveManual(ok) {
+  var fio = document.getElementById('m-fio').value.trim();
+  if (!fio) { toast('Укажите ФИО участника'); return; }
+  var e = {
+    ts: new Date().toLocaleString('ru-RU'),
+    code: 'без кода',
+    ok: ok,
+    fio: fio,
+    grp: document.getElementById('m-grp').value.trim(),
+    bd: document.getElementById('m-bd').value,
+    note: document.getElementById('m-note').value.trim()
+  };
+  var arr = load(); arr.push(e); save(arr);
+  ['fio','grp','bd','note'].forEach(function(f){ document.getElementById('m-'+f).value = ''; });
+  toast('Участник записан в ведомость');
+}
+
+function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+
+function renderList() {
+  var arr = load();
+  var f = (document.getElementById('filter').value || '').toLowerCase();
+  var rows = arr.filter(function(e){
+    return !f || (e.fio+' '+(e.grp||'')).toLowerCase().indexOf(f) !== -1;
+  });
+  var html = '<table><tr><th>№</th><th>Время</th><th>Участник</th><th>Группа</th><th>Проверка</th><th></th></tr>';
+  for (var i = 0; i < rows.length; i++) {
+    var e = rows[i], idx = arr.indexOf(e);
+    var st = e.ok === true ? '<span style="color:#1d5c37">пройдена</span>' :
+             e.ok === false ? '<span style="color:#7c2f1d">не пройдена</span>' : '—';
+    html += '<tr><td>' + (arr.length - idx) + '</td><td>' + esc(e.ts) + '</td><td>' + esc(e.fio) +
+      (e.bd ? '<br><span style="color:#8a97a5">' + esc(e.bd) + '</span>' : '') +
+      '</td><td>' + esc(e.grp) + '</td><td>' + st + '</td><td><button class="del" onclick="delEntry(' + idx + ')">✕</button></td></tr>';
+  }
+  if (!rows.length) html += '<tr><td colspan="6" style="text-align:center;color:#8a97a5">Записей нет</td></tr>';
+  html += '</table>';
+  document.getElementById('list-body').innerHTML = html;
+  document.getElementById('list-count').textContent = 'Всего записей: ' + arr.length;
+}
+
+function delEntry(i) {
+  var arr = load(); arr.splice(i, 1); save(arr); renderList();
+}
+
+function clearAll() {
+  if (!confirm('Удалить все записи? Действие необратимо.')) return;
+  save([]); renderList();
+}
+
+function exportCsv() {
+  var arr = load();
+  if (!arr.length) { toast('Ведомость пуста'); return; }
+  var q = function(s){ return '"' + String(s || '').replace(/"/g, '""') + '"'; };
+  var csv = '\ufeffДата и время;Код проверки;Результат;ФИО;Группа;Дата рождения;Примечание\r\n';
+  arr.forEach(function(e){
+    csv += [e.ts, e.code, e.ok === true ? 'пройдена' : e.ok === false ? 'не пройдена' : '', e.fio, e.grp, e.bd, e.note].map(q).join(';') + '\r\n';
+  });
+  var blob = new Blob([csv], { type: 'text/csv;charset=utf-8-sig' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'vedomost_kedr.csv';
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 400);
+  toast('Файл сохранён в загрузки');
+}
+
+// ===== Распознавание ФИО и даты рождения с фотографии документа =====
+var currentDocPrefix = null;
+var tessLoading = false;
+
+function shootDoc(prefix) {
+  currentDocPrefix = prefix;
+  var inp = document.getElementById('docfile');
+  inp.value = '';
+  inp.click();
+}
+
+function ensureTess() {
+  if (window.Tesseract) return Promise.resolve();
+  return new Promise(function(res, rej) {
+    if (tessLoading) { rej(new Error('Распознавание уже запущено')); return; }
+    tessLoading = true;
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload = function() { tessLoading = false; res(); };
+    s.onerror = function() { tessLoading = false; rej(new Error('нет доступа к сети для загрузки распознавателя')); };
+    document.head.appendChild(s);
+  });
+}
+
+document.getElementById('docfile').addEventListener('change', function(ev) {
+  var f = ev.target.files && ev.target.files[0];
+  if (!f || !currentDocPrefix) return;
+  var p = currentDocPrefix;
+  var st = document.getElementById('ocr-status-' + p);
+  st.textContent = 'Читаю снимок…';
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var im = new Image();
+    im.onload = function() {
+      var maxW = 1600, scale = Math.min(1, maxW / im.width);
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(im.width * scale);
+      canvas.height = Math.round(im.height * scale);
+      canvas.getContext('2d').drawImage(im, 0, 0, canvas.width, canvas.height);
+      var prev = document.getElementById('ocr-preview-' + p);
+      prev.src = canvas.toDataURL('image/jpeg', 0.85);
+      prev.classList.add('on');
+      st.textContent = 'Запуск распознавания…';
+      ensureTess().then(function() {
+        return Tesseract.recognize(canvas, 'rus', {
+          logger: function(m) {
+            if (m && m.status && m.progress != null) {
+              st.textContent = (m.status === 'recognizing text' ? 'Распознаю текст: ' : 'Подготовка: ') + Math.round(m.progress * 100) + '%';
+            }
+          }
+        });
+      }).then(function(res) {
+        var t = (res && res.data && res.data.text) || '';
+        var parsed = parseDoc(t);
+        applyParsed(p, parsed, t);
+      }).catch(function(err) {
+        st.textContent = 'Распознать не удалось (' + ((err && err.message) || 'ошибка') + '). Впишите данные вручную — это нормально для слабой сети.';
+      });
+    };
+    im.onerror = function() { st.textContent = 'Не удалось прочитать снимок. Сделайте фото ещё раз.'; };
+    im.src = e.target.result;
+  };
+  reader.readAsDataURL(f);
+});
+
+function parseDoc(text) {
+  var lines = String(text || '').split(/\n+/).map(function(s){ return s.trim(); }).filter(function(s){ return s; });
+  // --- дата рождения ---
+  var bd = null, dates = [];
+  lines.forEach(function(l, i) {
+    var m = l.match(/\b(\d{2})[.,](\d{2})[.,](\d{4})\b/);
+    if (m) dates.push({ d: m, line: l });
+  });
+  if (dates.length) {
+    var pick = null, i;
+    for (i = 0; i < dates.length; i++) if (/РОЖД|BIRTH/i.test(dates[i].line)) { pick = dates[i]; break; }
+    if (!pick) pick = dates[0];
+    bd = pick.d[3] + '-' + pick.d[2] + '-' + pick.d[1];
+  }
+  // --- ФИО по подписям ФАМИЛИЯ / ИМЯ / ОТЧЕСТВО ---
+  var fio = null;
+  var parts = [];
+  var labels = [/ФАМИЛИ|SURNAME/i, /^ИМЯ[\s:]|^ИМЯ$|^ИМЯ\|/i, /ОТЧЕСТВ|PATRONYMIC/i];
+  for (var k = 0; k < lines.length; k++) {
+    for (var q = 0; q < labels.length; q++) {
+      if (labels[q].test(lines[k])) {
+        var w = (lines[k + 1] || '').replace(/[^А-ЯЁа-яё\- ]/g, ' ').trim();
+        var words = w.split(/\s+/).filter(function(x){ return /[А-ЯЁа-яё]{2,}/.test(x) && !/^(ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ДАТА|РОЖДЕНИЯ|ПОЛ|МЕСТО|СЕРИЯ|НОМЕР)$/i.test(x); });
+        for (var u = 0; u < words.length; u++) parts.push(words[u]);
+      }
+    }
+  }
+  if (parts.length >= 2) {
+    fio = parts.slice(0, 3).join(' ');
+  }
+  if (!fio) {
+    for (var j = 0; j < lines.length; j++) {
+      var m2 = lines[j].match(/^([А-ЯЁ]{1}[а-яёА-ЯЁ-]+)\s+([А-ЯЁ]{1}[а-яёА-ЯЁ-]+)(?:\s+([А-ЯЁ]{1}[а-яёА-ЯЁ-]+))?\s*$/);
+      if (m2 && !/РОССИИ|ФЕДЕРАЦ|ОТДЕЛ|ПОСТАНОВ|РЕКВИЗИТ|ЗАПИСЬ|АКТ|РОЖДЕНИЯ|ДАТА|МЕСТО|ПОЛ|СЕРИЯ|НОМЕР/i.test(lines[j])) { fio = m2[0].trim(); break; }
+    }
+  }
+  if (!fio) {
+    for (var n = 0; n < lines.length; n++) {
+      var m3 = lines[n].match(/^([А-ЯЁ]{2,}[А-ЯЁ-]+)\s+([А-ЯЁ]{2,}[А-ЯЁ-]+)(?:\s+([А-ЯЁ]{2,}[А-ЯЁ-]+))?\s*$/);
+      if (m3 && !/РОССИИ|ФЕДЕРАЦ|ОТДЕЛ|ПОСТАНО|РОЖДЕНИЯ|ДАТА|МЕСТО|ПОЛ|СЕРИЯ|НОМЕР/i.test(lines[n])) { fio = m3[0].trim(); break; }
+    }
+  }
+  return { fio: fio, bd: bd };
+}
+
+function applyParsed(p, parsed, raw) {
+  var st = document.getElementById('ocr-status-' + p);
+  var filled = [];
+  if (parsed.bd) { document.getElementById(p + '-bd').value = parsed.bd; filled.push('дата рождения'); }
+  if (parsed.fio) { document.getElementById(p + '-fio').value = parsed.fio; filled.push('ФИО'); }
+  if (filled.length) {
+    st.textContent = 'Распознано: ' + filled.join(', ') + '. Проверьте перед записью — распознавание может ошибаться.';
+    toast('Найдено: ' + filled.join(', '));
+  } else {
+    st.textContent = 'ФИО и дату распознать не удалось — впишите вручную. Попробуйте снять страницу ближе и при ярком свете.';
+  }
+  var det = document.getElementById('ocr-details-' + p);
+  if (raw && raw.trim()) {
+    document.getElementById('ocr-raw-' + p).textContent = raw.trim();
+    det.hidden = false;
+  }
+}
+</script>
+</body>
+</html>
